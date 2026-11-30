@@ -1,5 +1,6 @@
 "use client"
 
+import { use, useEffect } from "react"
 import NextLink from "next/link"
 import { Link } from "@/components/link"
 import { resetPasswordSchema } from "@/validations/auth"
@@ -22,8 +23,13 @@ import { IconMail } from "@tabler/icons-react"
 import { FormError } from "@/components/form-error"
 import { env } from "@/env.config"
 
-export default function ResetPasswordPage() {
+export default function ResetPasswordPage({
+  searchParams
+}: PageProps<"/reset-password">) {
   const supabase = createClient()
+
+  // Set by /auth/callback when an email link is expired or invalid.
+  const { error: linkError } = use(searchParams)
 
   const form = useForm({
     resolver: zodResolver(resetPasswordSchema),
@@ -32,9 +38,16 @@ export default function ResetPasswordPage() {
     }
   })
 
+  useEffect(() => {
+    if (typeof linkError === "string") {
+      form.setError("root", { message: linkError })
+    }
+  }, [linkError, form])
+
   const onSubmit = form.handleSubmit(async (data) => {
     const baseUrl = env.NEXT_PUBLIC_APP_URL || window.location.origin
-    const redirectTo = `${baseUrl}${ROUTES.resetPassword}`
+    const next = encodeURIComponent(ROUTES.updatePassword)
+    const redirectTo = `${baseUrl}${ROUTES.authCallback}?next=${next}`
 
     const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
       redirectTo
@@ -61,7 +74,7 @@ export default function ResetPasswordPage() {
         </header>
 
         <div className="mt-8 space-y-6">
-          <div className="flex flex-col items-center gap-4 rounded-lg border border-default-200 bg-default-50/50 p-6">
+          <div className="border-default-200 bg-default-50/50 flex flex-col items-center gap-4 rounded-lg border p-6">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/10">
               <IconMail className="size-8 text-success" />
             </div>
@@ -69,7 +82,7 @@ export default function ResetPasswordPage() {
               <p className="text-sm font-medium text-foreground">
                 Reset link sent
               </p>
-              <p className="text-xs text-default-500">
+              <p className="text-default-500 text-xs">
                 We&apos;ve sent a password reset link to your email address.
                 Please check your inbox and follow the instructions.
               </p>
@@ -86,12 +99,12 @@ export default function ResetPasswordPage() {
             >
               Back to sign in
             </NextLink>
-            <p className="text-center text-xs text-default-400">
+            <p className="text-default-400 text-center text-xs">
               Didn&apos;t receive the email? Check your spam folder or{" "}
               <button
                 type="button"
                 onClick={() => form.reset()}
-                className="font-medium text-primary hover:underline"
+                className="text-primary font-medium hover:underline"
               >
                 try again
               </button>
@@ -107,7 +120,7 @@ export default function ResetPasswordPage() {
       <header className="space-y-2 text-center">
         <Logo href={ROUTES.login} className="mx-auto size-10 text-foreground" />
         <h1 className="text-xl font-semibold">Reset your password</h1>
-        <p className="text-sm text-default-500">
+        <p className="text-default-500 text-sm">
           Enter your email and we&apos;ll send you a reset link
         </p>
       </header>
