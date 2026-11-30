@@ -1,7 +1,8 @@
 export const ROUTES = {
   login: "/login",
   resetPassword: "/reset-password",
-  resetPasswordToken: (token: string) => `/reset-password/${token}`,
+  updatePassword: "/update-password",
+  authCallback: "/auth/callback",
   banned: "/banned",
   dashboard: "/",
   products: "/products",

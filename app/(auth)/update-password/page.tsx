@@ -1,19 +1,43 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import NextLink from "next/link"
 import { Link } from "@/components/link"
 import { newPasswordSchema } from "@/validations/auth"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
-import { Button, TextField, Input, FieldError, Label, toast } from "@heroui/react"
+import {
+  Button,
+  TextField,
+  Input,
+  FieldError,
+  Label,
+  Spinner,
+  toast,
+  buttonVariants,
+  cn
+} from "@heroui/react"
 import { Logo } from "@/components/logo"
 import { createClient } from "@/utils/supabase/client"
 import { ROUTES } from "@/utils/routes"
 import { FormError } from "@/components/form-error"
 
-export default function NewPasswordPage() {
+export default function UpdatePasswordPage() {
   const router = useRouter()
-  const supabase = createClient()
+  const [supabase] = useState(createClient)
+
+  // The recovery link signs the user in via /auth/callback. Without that
+  // session, updateUser() fails, so check first and explain instead.
+  const [session, setSession] = useState<"checking" | "ok" | "missing">(
+    "checking"
+  )
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setSession(data.user ? "ok" : "missing")
+    })
+  }, [supabase])
 
   const form = useForm({
     resolver: zodResolver(newPasswordSchema),
@@ -32,11 +56,43 @@ export default function NewPasswordPage() {
       form.setError("root", { message: error.message })
     } else {
       toast.success("Password updated")
-      router.push(ROUTES.dashboard)
+      router.replace(ROUTES.dashboard)
     }
   })
 
   const isSubmitting = form.formState.isSubmitting
+
+  if (session === "checking") {
+    return <Spinner size="lg" />
+  }
+
+  if (session === "missing") {
+    return (
+      <div className="w-full max-w-sm">
+        <header className="space-y-2 text-center">
+          <Logo
+            href={ROUTES.login}
+            className="mx-auto size-10 text-foreground"
+          />
+          <h1 className="text-xl font-semibold">Reset link expired</h1>
+          <p className="text-default-500 text-sm">
+            This page only works from a valid password reset link. Request a new
+            one and open it in this browser.
+          </p>
+        </header>
+
+        <NextLink
+          href={ROUTES.resetPassword}
+          className={cn(
+            buttonVariants({ variant: "primary", size: "md" }),
+            "mt-8 flex w-full items-center justify-center"
+          )}
+        >
+          Request a new link
+        </NextLink>
+      </div>
+    )
+  }
 
   return (
     <div className="w-full max-w-sm">
